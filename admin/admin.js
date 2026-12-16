@@ -65,9 +65,7 @@ async function startMfaEnrollment(){
   document.querySelector("#mfaVerify").hidden=true;
   document.querySelector("#mfaQr").hidden=true;
   document.querySelector("#mfaSecret").textContent="";
-  document.querySelector("#mfaEnrollButton").disabled=true;
   const {data,error}=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"GANA PLATA administrador"});
-  document.querySelector("#mfaEnrollButton").disabled=false;
   if(error){document.querySelector("#mfaError").textContent="No se pudo iniciar la configuración: "+error.message;return;}
   mfaFactorId=data.id;
   document.querySelector("#mfaQr").src=data.totp.qr_code;
@@ -77,7 +75,7 @@ async function startMfaEnrollment(){
 async function verifyMfa(){
   const code=document.querySelector(mfaMode==="enroll"?"#mfaCodeEnroll":"#mfaCodeLogin").value.trim();
   if(!/^\d{6}$/.test(code)){document.querySelector("#mfaError").textContent="Escribe los seis dígitos de tu aplicación.";return;}
-  const button=document.querySelector("#mfaVerifyLoginButton");
+  const button=document.querySelector(mfaMode==="enroll"?"#mfaEnrollVerifyButton":"#mfaVerifyLoginButton");
   button.disabled=true;document.querySelector("#mfaError").textContent="Verificando código…";
   const {error}=await db.auth.mfa.challengeAndVerify({factorId:mfaFactorId,code});
   button.disabled=false;
@@ -85,7 +83,8 @@ async function verifyMfa(){
   document.querySelector("#mfaError").textContent="Verificación correcta. Abriendo el panel…";
   await load();
 }
-document.querySelector("#mfaVerifyButton").addEventListener("click",verifyMfa);
+document.querySelector("#mfaVerifyLoginButton").addEventListener("click",verifyMfa);
+document.querySelector("#mfaEnrollVerifyButton").addEventListener("click",verifyMfa);
 document.querySelector("#mfaCodeLogin").addEventListener("keydown",e=>{if(e.key==="Enter")verifyMfa();});
 document.querySelector("#mfaCodeEnroll").addEventListener("keydown",e=>{if(e.key==="Enter")verifyMfa();});
 
