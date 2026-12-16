@@ -1,0 +1,24 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "";
+const headers = {"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json"}});
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS") return new Response("ok",{headers});
+ if(req.method!=="POST") return reply({error:"Método no permitido"},405);
+ if(!allowedOrigin || req.headers.get("origin")!==allowedOrigin) return reply({error:"Origen no autorizado"},403);
+ try {
+  const b=await req.json(), name=String(b.name??"").trim(), email=String(b.email??"").trim().toLowerCase(), phone=String(b.phone??"").trim();
+  const country=String(b.country??""),device=String(b.device??""),availability=String(b.availability??"");
+  if(name.length<2||name.length>100||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||phone.length<6||phone.length>32) return reply({error:"Revisa tus datos"},400);
+  if(!["CL","CO","PE","US"].includes(country)||!["Android","iPhone","Computadora","Teléfono y computadora"].includes(device)) return reply({error:"Selección no válida"},400);
+  if(!["Menos de 1 hora al día","1 a 2 horas al día","3 a 4 horas al día","Más de 4 horas al día","Depende de la actividad"].includes(availability)||b.residency!==true||b.privacyAccepted!==true) return reply({error:"Faltan datos o aceptaciones requeridas"},400);
+  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+  const {data:doc,error:de}=await db.from("consent_documents").select("id").eq("document_type","privacy_notice").eq("active",true).maybeSingle();
+  if(de||!doc) return reply({error:"Registro no habilitado: falta publicar el aviso de privacidad aprobado"},503);
+  const {data:p,error}=await db.from("participants").insert({full_name:name,email,phone,country_code:country,device,availability}).select("id").single();
+  if(error) return reply({error:error.code==="23505"?"Ya existe una solicitud con ese correo y país.":"No pudimos procesar el registro."},error.code==="23505"?409:500);
+  const {error:ce}=await db.from("participant_consents").insert({participant_id:p.id,document_id:doc.id,accepted:true,user_agent:(req.headers.get("user-agent")??"").slice(0,500)});
+  if(ce){await db.from("participants").delete().eq("id",p.id);return reply({error:"No se pudo registrar la aceptación."},500);}
+  return reply({ok:true,reference:p.id});
+ } catch { return reply({error:"Solicitud no válida"},400); }
+});
