@@ -19,9 +19,11 @@ GANA PLATA no es propietario de las plataformas de trabajo ni garantiza tareas, 
 ## Seguridad
 Nunca subir claves privadas, contraseñas ni `SUPABASE_SERVICE_ROLE_KEY` al repositorio. La clave de servicio solo debe existir como secreto del servidor. No activar el registro real hasta configurar una política de privacidad revisada para las jurisdicciones aplicables.
 
+## Guía de configuración
+Consulta [SUPABASE_SETUP.md](SUPABASE_SETUP.md) para crear el proyecto backend y seguir el procedimiento de forma segura. No actives el registro real hasta completar sus bloqueos de lanzamiento.
+
 ## Próximos pasos
-1. Subir los archivos de la aplicación y el esquema de Supabase.
-2. Crear/configurar el proyecto Supabase.
+1. Crear/configurar el proyecto Supabase siguiendo la guía.
 3. Revisar privacidad, consentimiento y retención de datos.
 4. Conectar el formulario a la Edge Function.
 5. Probar registro, acceso administrativo, RLS y auditoría.
