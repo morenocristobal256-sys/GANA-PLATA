@@ -4,7 +4,7 @@ const dash=document.querySelector("#dashboard");
 const msg=document.querySelector("#loginMessage");
 const rows=document.querySelector("#rows");
 const notice=document.querySelector("#notice");
-let db=null,items=[],mfaFactorId=null,mfaMode="login";
+let db=null,items=[],mfaFactorId=null,pendingFactorId=null,mfaMode="login";
 if(cfg?.supabaseUrl&&cfg?.supabaseAnonKey&&window.supabase){
   db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
 }else{
@@ -52,11 +52,15 @@ async function beginMfa(){
     return;
   }
   if(pending){
-    showMfa("Hay una configuración de autenticación pendiente que no se ha verificado. No crearemos otra para evitar duplicados. Contacta al administrador técnico antes de continuar.");
+    pendingFactorId=pending.id;
+    showMfa("Hay una configuración pendiente. Como el QR anterior no se mostró correctamente, puedes reiniciar únicamente esa configuración y generar uno nuevo.");
     document.querySelector("#mfaEnroll").hidden=true;
     document.querySelector("#mfaVerify").hidden=true;
+    document.querySelector("#mfaPending").hidden=false;
     return;
   }
+  pendingFactorId=null;
+  document.querySelector("#mfaPending").hidden=true;
   await startMfaEnrollment();
 }
 async function startMfaEnrollment(){
