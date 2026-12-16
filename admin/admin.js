@@ -89,6 +89,16 @@ async function verifyMfa(){
 }
 document.querySelector("#mfaVerifyLoginButton").addEventListener("click",verifyMfa);
 document.querySelector("#mfaEnrollVerifyButton").addEventListener("click",verifyMfa);
+document.querySelector("#mfaResetPendingButton").addEventListener("click",async()=>{
+  if(!pendingFactorId)return;
+  const button=document.querySelector("#mfaResetPendingButton");
+  button.disabled=true;document.querySelector("#mfaError").textContent="Reiniciando configuración pendiente…";
+  const {error}=await db.auth.mfa.unenroll({factorId:pendingFactorId});
+  if(error){document.querySelector("#mfaError").textContent="No se pudo reiniciar: "+error.message;button.disabled=false;return;}
+  pendingFactorId=null;button.disabled=false;
+  document.querySelector("#mfaPending").hidden=true;
+  await startMfaEnrollment();
+});
 document.querySelector("#mfaCodeLogin").addEventListener("keydown",e=>{if(e.key==="Enter")verifyMfa();});
 document.querySelector("#mfaCodeEnroll").addEventListener("keydown",e=>{if(e.key==="Enter")verifyMfa();});
 
