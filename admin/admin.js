@@ -4,7 +4,7 @@ const dash=document.querySelector("#dashboard");
 const msg=document.querySelector("#loginMessage");
 const rows=document.querySelector("#rows");
 const notice=document.querySelector("#notice");
-let db=null,items=[];
+let db=null,items=[],mfaFactorId=null,mfaMode="login";
 if(cfg?.supabaseUrl&&cfg?.supabaseAnonKey&&window.supabase){
   db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
 }else{
@@ -21,8 +21,74 @@ document.querySelector("#loginForm").addEventListener("submit",async e=>{
     password:document.querySelector("#password").value
   });
   if(error){msg.textContent="No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.";return;}
-  await load();
+  await beginMfa();
 });
+
+function showMfa(message){
+  login.hidden=true;dash.hidden=true;
+  const panel=document.querySelector("#mfaPanel");
+  panel.hidden=false;
+  document.querySelector("#mfaMessage").textContent=message;
+  document.querySelector("#mfaError").textContent="";
+}
+async function beginMfa(){
+  const panel=document.querySelector("#mfaPanel");
+  panel.hidden=true;
+  const {data:{user},error:userError}=await db.auth.getUser();
+  if(userError||!user){login.hidden=false;dash.hidden=true;msg.textContent="La sesión no está disponible. Inicia sesión nuevamente.";return;}
+  const {data,error}=await db.auth.mfa.listFactors();
+  if(error){showMfa("No se pudo comprobar la autenticación adicional. Inténtalo nuevamente.");document.querySelector("#mfaError").textContent=error.message;return;}
+  const verified=(data?.totp||[]).find(f=>f.status==="verified");
+  const pending=(data?.totp||[]).find(f=>f.status!=="verified");
+  if(verified){
+    mfaFactorId=verified.id;
+    const {data:aal,error:aalError}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(aalError){showMfa("No se pudo comprobar el nivel de seguridad.");document.querySelector("#mfaError").textContent=aalError.message;return;}
+    if(aal?.currentLevel==="aal2"){await load();return;}
+    showMfa("Abre tu aplicación autenticadora e introduce el código de seis dígitos para confirmar tu identidad.");
+    mfaMode="login";document.querySelector("#mfaEnroll").hidden=true;
+    document.querySelector("#mfaVerify").hidden=false;
+    document.querySelector("#mfaCodeLogin").value="";
+    return;
+  }
+  if(pending){
+    showMfa("Hay una configuración de autenticación pendiente que no se ha verificado. No crearemos otra para evitar duplicados. Contacta al administrador técnico antes de continuar.");
+    document.querySelector("#mfaEnroll").hidden=true;
+    document.querySelector("#mfaVerify").hidden=true;
+    return;
+  }
+  await startMfaEnrollment();
+}
+async function startMfaEnrollment(){
+  showMfa("Vamos a proteger tu cuenta. Instala Google Authenticator o una aplicación TOTP equivalente y escanea el QR que aparecerá aquí.");
+  mfaMode="enroll";document.querySelector("#mfaEnroll").hidden=false;
+  document.querySelector("#mfaVerify").hidden=true;
+  document.querySelector("#mfaQr").hidden=true;
+  document.querySelector("#mfaSecret").textContent="";
+  document.querySelector("#mfaEnrollButton").disabled=true;
+  const {data,error}=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"GANA PLATA administrador"});
+  document.querySelector("#mfaEnrollButton").disabled=false;
+  if(error){document.querySelector("#mfaError").textContent="No se pudo iniciar la configuración: "+error.message;return;}
+  mfaFactorId=data.id;
+  document.querySelector("#mfaQr").src=data.totp.qr_code;
+  document.querySelector("#mfaQr").hidden=false;
+  document.querySelector("#mfaSecret").textContent=data.totp.secret;
+}
+async function verifyMfa(){
+  const code=document.querySelector(mfaMode==="enroll"?"#mfaCodeEnroll":"#mfaCodeLogin").value.trim();
+  if(!/^\d{6}$/.test(code)){document.querySelector("#mfaError").textContent="Escribe los seis dígitos de tu aplicación.";return;}
+  const button=document.querySelector("#mfaVerifyLoginButton");
+  button.disabled=true;document.querySelector("#mfaError").textContent="Verificando código…";
+  const {error}=await db.auth.mfa.challengeAndVerify({factorId:mfaFactorId,code});
+  button.disabled=false;
+  if(error){document.querySelector("#mfaError").textContent="Código no válido o vencido. Espera el siguiente código e inténtalo otra vez.";return;}
+  document.querySelector("#mfaError").textContent="Verificación correcta. Abriendo el panel…";
+  await load();
+}
+document.querySelector("#mfaVerifyButton").addEventListener("click",verifyMfa);
+document.querySelector("#mfaCodeLogin").addEventListener("keydown",e=>{if(e.key==="Enter")verifyMfa();});
+document.querySelector("#mfaCodeEnroll").addEventListener("keydown",e=>{if(e.key==="Enter")verifyMfa();});
+
 async function load(){
   notice.textContent="Comprobando permisos…";
   const {data:{user},error:userError}=await db.auth.getUser();
@@ -148,4 +214,4 @@ document.querySelector("#logout").addEventListener("click",async()=>{
   await db.auth.signOut();items=[];dash.hidden=true;login.hidden=false;
   document.querySelector("#password").value="";msg.textContent="Sesión cerrada.";
 });
-if(db)db.auth.getSession().then(({data})=>{if(data.session)load();});
+if(db)db.auth.getSession().then(({data})=>{if(data.session)beginMfa();});
