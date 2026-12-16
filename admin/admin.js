@@ -21,7 +21,23 @@ document.querySelector("#loginForm").addEventListener("submit",async e=>{
     password:document.querySelector("#password").value
   });
   if(error){msg.textContent="No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.";return;}
+  // Prueba real de RLS con la sesión recién autenticada (AAL1), antes del desafío TOTP.
+  const {data:{user:probeUser}}=await db.auth.getUser();
+  let aal1Probe="inconclusive";
+  if(probeUser){
+    const {data:probeAdmin,error:probeError}=await db.from("admins")
+      .select("active").eq("user_id",probeUser.id).maybeSingle();
+    if(!probeError && !probeAdmin) aal1Probe="blocked";
+    else if(!probeError && probeAdmin?.active) aal1Probe="allowed";
+  }
   await beginMfa();
+  if(aal1Probe==="blocked"){
+    document.querySelector("#mfaMessage").textContent += " Prueba de seguridad AAL1 superada: Supabase no entregó la fila administrativa antes del código MFA.";
+  }else if(aal1Probe==="allowed"){
+    document.querySelector("#mfaMessage").textContent += " ATENCIÓN: la consulta administrativa devolvió datos antes del MFA. No continúes con registros reales; hay que revisar las políticas.";
+  }else{
+    document.querySelector("#mfaMessage").textContent += " La prueba AAL1 no fue concluyente; revisaremos el resultado técnico.";
+  }
 });
 
 function showMfa(message){
