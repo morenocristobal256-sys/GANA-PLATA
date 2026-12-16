@@ -97,6 +97,7 @@ async function load(){
     await db.auth.signOut();dash.hidden=true;login.hidden=false;
     msg.textContent="Esta cuenta no tiene permisos administrativos activos.";return;
   }
+  document.querySelector("#mfaPanel").hidden=true;
   login.hidden=true;dash.hidden=false;
   await refreshParticipants();
 }
