@@ -1,0 +1,12 @@
+# Local secrets and configuration
+admin/config.js
+.env
+.env.*
+!.env.example
+supabase/.temp/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
