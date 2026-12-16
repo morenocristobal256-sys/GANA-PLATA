@@ -26,3 +26,8 @@ Nunca subir claves privadas, contraseñas ni `SUPABASE_SERVICE_ROLE_KEY` al repo
 4. Conectar el formulario a la Edge Function.
 5. Probar registro, acceso administrativo, RLS y auditoría.
 6. Desplegar y verificar el sitio antes de anunciarlo.
+
+
+## Publicación web
+
+El sitio está preparado para desplegarse en GitHub Pages mediante GitHub Actions. En el repositorio, abre **Settings → Pages** y selecciona **GitHub Actions** como fuente de publicación. Cada actualización de `main` ejecutará el despliegue automático.
