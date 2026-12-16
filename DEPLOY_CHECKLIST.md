@@ -1,7 +1,7 @@
 # Lista de puesta en marcha — GANA PLATA
 
 ## A. Repositorio y control de versiones
-- [ ] Crear repositorio privado `gana-plata` bajo `morenocristobal256-sys`.
+- [ ] Repositorio creado como `morenocristobal256-sys/GANA-PLATA` (actualmente público); revisar si conviene cambiarlo a privado antes de incorporar información sensible.
 - [ ] Subir esta carpeta como primer commit.
 - [ ] Mantener secretos fuera del repositorio (`admin/config.js`, `.env`, claves de Supabase).
 - [ ] Activar protección de rama principal y revisar cambios antes de publicar.
