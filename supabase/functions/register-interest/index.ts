@@ -24,7 +24,10 @@ Deno.serve(async req=>{
   if(name.length<2||name.length>100||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||phone.length<6||phone.length>32) return reply({error:"Revisa tus datos"},400);
   if(!["CL","CO","PE","US"].includes(country)||!["Android","iPhone","Computadora","Teléfono y computadora"].includes(device)) return reply({error:"Selección no válida"},400);
   if(!["Menos de 1 hora al día","1 a 2 horas al día","3 a 4 horas al día","Más de 4 horas al día","Depende de la actividad"].includes(availability)||b.residency!==true||b.privacyAccepted!==true) return reply({error:"Faltan datos o aceptaciones requeridas"},400);
-  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+  const secretKeys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}");
+  const serverSecret=secretKeys.default;
+  if(!serverSecret) return reply({error:"Clave de servidor no configurada"},503);
+  const db=createClient(Deno.env.get("SUPABASE_URL")!,serverSecret,{auth:{persistSession:false}});
   const {data:doc,error:de}=await db.from("consent_documents").select("id").eq("document_type","privacy_notice").eq("active",true).maybeSingle();
   if(de||!doc) return reply({error:"Registro no habilitado: falta publicar el aviso de privacidad aprobado"},503);
   const {data:p,error}=await db.from("participants").insert({full_name:name,email,phone,country_code:country,device,availability}).select("id").single();
