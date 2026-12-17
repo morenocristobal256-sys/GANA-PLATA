@@ -203,7 +203,37 @@ function render(){
     const historyCell=document.createElement("td"),historyBtn=document.createElement("button");
     historyBtn.type="button";historyBtn.className="secondary small-button";historyBtn.textContent="Ver historial";
     historyBtn.addEventListener("click",()=>showHistory(p));
-    historyCell.append(historyBtn);tr.append(historyCell);rows.append(tr);
+    historyCell.append(historyBtn);
+    const deleteBtn=document.createElement("button");
+    deleteBtn.type="button";deleteBtn.className="small-button danger-button";
+    deleteBtn.textContent="Eliminar";
+    deleteBtn.setAttribute("aria-label","Eliminar participante "+p.full_name);
+    deleteBtn.addEventListener("click",async()=>{
+      const first=window.confirm("Vas a eliminar este registro de forma permanente. Sus consentimientos asociados también se eliminarán. El historial conservará el identificador interno de la operación. ¿Deseas continuar?");
+      if(!first)return;
+      const confirmation=window.prompt('Para confirmar, escribe exactamente ELIMINAR:');
+      if(confirmation!=="ELIMINAR"){notice.textContent="Eliminación cancelada: la confirmación no coincide.";return;}
+      deleteBtn.disabled=true;notice.textContent="Comprobando permisos y eliminando registro…";
+      const {data,error}=await db.rpc("admin_delete_participant",{
+        p_participant_id:p.id,
+        p_confirmation:confirmation
+      });
+      deleteBtn.disabled=false;
+      if(error||data!==true){
+        notice.textContent=error?.message?.includes("MFA")
+          ?"No se pudo eliminar: vuelve a verificar tu código MFA e inténtalo de nuevo."
+          :"No se pudo eliminar el registro. No se actualizará la lista; revisa permisos e historial.";
+        return;
+      }
+      items=items.filter(item=>item.id!==p.id);
+      updateStats();render();
+      const historyPanel=document.querySelector("#historyPanel");
+      if(!historyPanel.hidden&&document.querySelector("#historyTitle").textContent==="Historial · "+p.full_name){
+        historyPanel.hidden=true;
+      }
+      notice.textContent="Registro eliminado. La operación quedó anotada en el historial.";
+    });
+    historyCell.append(deleteBtn);tr.append(historyCell);rows.append(tr);
   });
 }
 async function showHistory(p){
