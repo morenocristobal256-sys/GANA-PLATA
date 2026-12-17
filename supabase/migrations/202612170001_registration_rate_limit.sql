@@ -11,6 +11,8 @@ create table if not exists private.registration_rate_limits (
 );
 
 revoke all on private.registration_rate_limits from public, anon, authenticated;
+create index if not exists registration_rate_limits_window_idx
+  on private.registration_rate_limits(window_started_at);
 
 create or replace function public.consume_registration_rate_limit(p_key_hash text)
 returns boolean
@@ -28,6 +30,9 @@ begin
   end if;
 
   v_window_start := to_timestamp(floor(extract(epoch from v_now) / 600) * 600);
+
+  delete from private.registration_rate_limits
+  where window_started_at < v_now - interval '1 day';
 
   insert into private.registration_rate_limits(key_hash, window_started_at, request_count)
   values (p_key_hash, v_window_start, 1)
