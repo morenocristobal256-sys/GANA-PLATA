@@ -28,6 +28,13 @@ Deno.serve(async req=>{
   const serverSecret=secretKeys.default;
   if(!serverSecret) return reply({error:"Clave de servidor no configurada"},503);
   const db=createClient(Deno.env.get("SUPABASE_URL")!,serverSecret,{auth:{persistSession:false}});
+  const clientIp=req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? req.headers.get("x-real-ip");
+  if(!clientIp) return reply({error:"No se pudo comprobar el origen de la solicitud"},503);
+  const rateBytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientIp+":"+turnstileSecret));
+  const rateKey=Array.from(new Uint8Array(rateBytes)).map(v=>v.toString(16).padStart(2,"0")).join("");
+  const {data:rateAllowed,error:rateError}=await db.rpc("consume_registration_rate_limit",{p_key_hash:rateKey});
+  if(rateError) return reply({error:"Protección temporal no disponible"},503);
+  if(rateAllowed!==true) return reply({error:"Demasiados intentos. Espera 10 minutos y vuelve a intentarlo."},429);
   const {data:doc,error:de}=await db.from("consent_documents").select("id").eq("document_type","privacy_notice").eq("active",true).maybeSingle();
   if(de||!doc) return reply({error:"Registro no habilitado: falta publicar el aviso de privacidad aprobado"},503);
   const {data:p,error}=await db.from("participants").insert({full_name:name,email,phone,country_code:country,device,availability}).select("id").single();
