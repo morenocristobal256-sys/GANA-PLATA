@@ -200,7 +200,8 @@ function render(){
     });
     notesCell.append(notes,save);tr.append(notesCell);
 
-    const historyCell=document.createElement("td"),historyBtn=document.createElement("button");
+    const historyCell=document.createElement("div"),historyBtn=document.createElement("button");
+    historyCell.className="actions";
     historyBtn.type="button";historyBtn.className="secondary small-button";historyBtn.textContent="Ver historial";
     historyBtn.addEventListener("click",()=>showHistory(p));
     historyCell.append(historyBtn);
@@ -233,7 +234,7 @@ function render(){
       }
       notice.textContent="Registro eliminado. La operación quedó anotada en el historial.";
     });
-    historyCell.append(deleteBtn);tr.append(historyCell);rows.append(tr);
+    historyCell.append(historyBtn,deleteBtn);notesCell.append(historyCell);rows.append(tr);
   });
 }
 async function showHistory(p){
