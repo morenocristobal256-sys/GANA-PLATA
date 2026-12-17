@@ -255,12 +255,17 @@ async function showHistory(p){
     const tr=document.createElement("tr");
     cell(tr,new Date(entry.created_at).toLocaleString("es"));
     cell(tr,names.get(entry.actor_id)||"Administrador");
-    cell(tr,entry.action==="participant_status_changed"?"Cambio de estado":"Actualización de nota interna");
-    let detail="Nota interna actualizada";
+    const actionNames={participant_status_changed:"Cambio de estado",participant_notes_updated:"Actualización de nota interna",participant_deleted:"Participante eliminado"};
+    cell(tr,actionNames[entry.action]||"Actividad administrativa");
+    let detail="Actividad registrada";
     if(entry.action==="participant_status_changed"){
       const before=statusNames[entry.details?.before]||entry.details?.before||"—";
       const after=statusNames[entry.details?.after]||entry.details?.after||"—";
       detail=before+" → "+after;
+    }else if(entry.action==="participant_notes_updated"){
+      detail="Nota interna actualizada";
+    }else if(entry.action==="participant_deleted"){
+      detail="Registro eliminado; el identificador interno se conserva para auditoría.";
     }
     cell(tr,detail);body.append(tr);
   });
