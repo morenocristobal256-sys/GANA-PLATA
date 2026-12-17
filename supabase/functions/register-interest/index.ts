@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN") ?? "";
+const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
 const headers = {"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json"}});
 Deno.serve(async req=>{
@@ -7,7 +8,18 @@ Deno.serve(async req=>{
  if(req.method!=="POST") return reply({error:"Método no permitido"},405);
  if(!allowedOrigin || req.headers.get("origin")!==allowedOrigin) return reply({error:"Origen no autorizado"},403);
  try {
-  const b=await req.json(), name=String(b.name??"").trim(), email=String(b.email??"").trim().toLowerCase(), phone=String(b.phone??"").trim();
+  const b=await req.json();
+  const token=String(b.turnstileToken??"").trim();
+  if(!turnstileSecret) return reply({error:"Protección CAPTCHA no configurada"},503);
+  if(!token) return reply({error:"Completa la verificación de seguridad"},400);
+  const verifyBody=new URLSearchParams({secret:turnstileSecret,response:token});
+  const remoteIp=req.headers.get("cf-connecting-ip");
+  if(remoteIp) verifyBody.set("remoteip",remoteIp);
+  const verifyResponse=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:verifyBody});
+  if(!verifyResponse.ok) return reply({error:"No se pudo verificar la protección CAPTCHA"},502);
+  const verification=await verifyResponse.json();
+  if(verification.success!==true || verification.hostname!=="morenocristobal256-sys.github.io") return reply({error:"Verificación de seguridad no válida"},403);
+  const name=String(b.name??"").trim(), email=String(b.email??"").trim().toLowerCase(), phone=String(b.phone??"").trim();
   const country=String(b.country??""),device=String(b.device??""),availability=String(b.availability??"");
   if(name.length<2||name.length>100||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||phone.length<6||phone.length>32) return reply({error:"Revisa tus datos"},400);
   if(!["CL","CO","PE","US"].includes(country)||!["Android","iPhone","Computadora","Teléfono y computadora"].includes(device)) return reply({error:"Selección no válida"},400);
